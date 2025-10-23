@@ -5,10 +5,12 @@ const Home = ({ navigation, setUserToken }) => {
   return (
     <View className="flex-1 justify-center items-center bg-teal-100 p-5">
       {/* Logo */}
+
       <Image
         source={{ uri: 'https://i.postimg.cc/kGZbpXBz/shape-1.png' }}
         className="w-48 h-48 mr-52"
       />
+      
 
       {/* Avatar/Image */}
       <Image
@@ -18,7 +20,7 @@ const Home = ({ navigation, setUserToken }) => {
 
       {/* Heading */}
       <Text className="text-lg font-bold text-center mt-2">
-        Gets things with TODs
+        Gets things with TODOs
       </Text>
 
       {/* Description */}
@@ -31,7 +33,7 @@ const Home = ({ navigation, setUserToken }) => {
       {/* Get Started Button */}
       <TouchableOpacity
         className="bg-teal-400 w-full rounded-lg p-4 mt-6 mb-20 items-center"
-        onPress={() => navigation.navigate('Todo')}
+        onPress={() => navigation.navigate('TaskOverview')}
       >
         <Text className="text-white text-lg font-bold">Get Started</Text>
       </TouchableOpacity>

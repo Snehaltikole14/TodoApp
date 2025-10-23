@@ -1,185 +1,124 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   Image,
+  TouchableOpacity,
   ActivityIndicator,
-  ScrollView,
-  Alert,
 } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as ImagePicker from 'react-native-image-picker';
+import { useTheme } from '../ThemeContext';
 
 const ProfileScreen = ({ setUserToken }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [image, setImage] = useState(null);
-
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
-  const fetchProfile = async () => {
-    setLoading(true);
-    try {
-      const token = await AsyncStorage.getItem('token');
-      if (!token) {
-        Alert.alert('Error', 'No token found. Please log in again.');
-        setLoading(false);
-        return;
-      }
-
-      const res = await fetch('http://192.168.31.224:8080/api/auth/profile', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) throw new Error('Failed to fetch profile');
-
-      const data = await res.json();
-      setUser(data);
-      setName(data.name || '');
-      setEmail(data.email || '');
-    } catch (error) {
-      console.log('Fetch profile error:', error);
-      Alert.alert('Error', 'Unable to fetch profile');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const pickImage = () => {
-    ImagePicker.launchImageLibrary({ mediaType: 'photo' }, response => {
-      if (response.didCancel) return;
-      if (response.errorCode) {
-        Alert.alert('Error', response.errorMessage);
-        return;
-      }
-      setImage(response.assets[0]);
-    });
-  };
-
-  const updateProfile = async () => {
-    if (!user?.id) return;
-    setLoading(true);
-
-    try {
-      const token = await AsyncStorage.getItem('token');
-      const formData = new FormData();
-      formData.append('name', name);
-      formData.append('email', email);
-
-      if (image) {
-        formData.append('file', {
-          uri: image.uri,
-          name: image.fileName,
-          type: image.type,
-        });
-      }
-
-      const res = await fetch(
-        `http://192.168.31.224:8080/api/auth/${user.id}`,
-        {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          },
-          body: formData,
-        },
-      );
-
-      if (!res.ok) throw new Error('Update failed');
-
-      const updatedUser = await res.json();
-      setUser(updatedUser);
-      Alert.alert('Success ', '🎉 User updated successfully!');
-      setImage(null);
-    } catch (error) {
-      console.log('Update error:', error);
-      Alert.alert('Error', 'Unable to update profile');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-      Alert.alert('Confirm Logout 🔓', 'Are you sure?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            await AsyncStorage.removeItem('token');
+  const navigation = useNavigation();
+  const [userImage, setUserImage] = useState(null);
+  const [userName, setUserName] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userId, setUserId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState('');
+  const { isDarkMode } = useTheme();
+  
+  useFocusEffect(
+    useCallback(() => {
+      const fetchProfile = async () => {
+        setLoading(true);
+        try {
+          const t = await AsyncStorage.getItem('token');
+          if (!t) {
             setUserToken(null);
-          },
-        },
-      ]);
-    };
+            setLoading(false);
+            return;
+          }
+          setToken(t);
+
+          const response = await fetch(
+            'http://192.168.31.224:8080/api/auth/profile',
+            { headers: { Authorization: `Bearer ${t}` } },
+          );
+
+          if (!response.ok) throw new Error('Failed to fetch profile');
+
+          const data = await response.json();
+          setUserName(data.name || 'User');
+          setUserEmail(data.email || 'email@example.com');
+          setUserImage(data.profileImage);
+          setUserId(data.id);
+        } catch (err) {
+          console.error('Profile fetch error:', err);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      fetchProfile();
+    }, [setUserToken]),
+  );
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-gray-50">
+        <ActivityIndicator size="large" color="#4ade80" />
+        <Text className="mt-2 text-gray-500">Loading profile...</Text>
+      </View>
+    );
+  }
 
   return (
-    <View className="flex-1 bg-teal-100">
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
-        <Image
-          source={{ uri: 'https://i.postimg.cc/kGZbpXBz/shape-1.png' }}
-          className="w-40 h-40 "
-        />
-
-        {loading ? (
-          <ActivityIndicator size="large" className="mt-10" />
-        ) : user ? (
-          <>
-            {user.profileImage || image ? (
-              <Image
-                source={{ uri: image ? image.uri : user.profileImage }}
-                className="w-28 h-28 rounded-full mx-auto mt-[-60px]"
-              />
-            ) : (
-              <View className="w-28 h-28 rounded-full bg-gray-300 justify-center items-center mx-auto mt-[-60px]">
-                <Text>No Image</Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              className="bg-teal-800 rounded-md w-48 h-10 mx-auto mt-3 justify-center items-center"
-              onPress={pickImage}
-            >
-              <Text className="text-white font-bold">Change Profile Image</Text>
-            </TouchableOpacity>
-
-            <TextInput
-              onChangeText={setName}
-              placeholder="Name"
-              className="w-11/12 h-10 bg-white border border-gray-300 rounded-md p-2 mt-4 mx-auto"
-            />
-
-            <TextInput
-              onChangeText={setEmail}
-              placeholder="Email"
-              className="w-11/12 h-10 bg-white border border-gray-300 rounded-md p-2 mt-4 mx-auto"
-            />
-
-            <TouchableOpacity
-              className="bg-teal-400 w-48 h-10 rounded-md mx-auto mt-4 justify-center items-center"
-              onPress={updateProfile}
-            >
-              <Text className="text-white font-bold">Update Profile</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              className="bg-red-600 w-48 h-10 rounded-md mx-auto mt-4 justify-center items-center"
-              onPress={handleLogout}
-            >
-              <Text className="text-white font-bold">Logout</Text>
-            </TouchableOpacity>
-          </>
+    <View className={`flex-1 ${isDarkMode ? 'bg-black' : 'bg-gray-50'}`}>
+      {/* Header */}
+      <View className="bg-teal-600 h-56 justify-center items-center rounded-b-3xl">
+        {userImage ? (
+          <Image
+            source={{ uri: userImage }}
+            className="w-24 h-24 rounded-full border-2 border-white"
+          />
         ) : (
-          <Text className="text-center mt-10">No user data</Text>
+          <View className="w-24 h-24 rounded-full bg-red-800 justify-center items-center">
+            <Text className="text-white font-bold text-3xl">
+              {userName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
         )}
-      </ScrollView>
+        <Text className="text-white font-bold text-xl mt-3">{userName}</Text>
+        <Text className="text-white text-sm mt-1">{userEmail}</Text>
+      </View>
+
+      {/* Edit Profile Button */}
+      <View className="items-center mt-6">
+        <TouchableOpacity
+          className="px-6 py-2 rounded-md border border-gray-200 bg-white shadow-sm"
+          onPress={() =>
+            navigation.navigate('EditProfileScreen', { userId, token })
+          }
+        >
+          <Text className="text-green-600 font-semibold">Edit Profile</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Options */}
+      <View className="mt-8 mx-4 bg-white rounded-2xl p-4 shadow-sm">
+        <TouchableOpacity
+          className="flex-row items-center justify-between py-4 border-b border-gray-100"
+          onPress={() =>
+            navigation.navigate('SettingsScreen', { userId, token })
+          }
+        >
+          <Text className="text-base">Settings</Text>
+          <Text className="text-gray-400">›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          className="flex-row items-center justify-between py-4"
+          onPress={() =>
+            navigation.navigate('ChangePassword', { userId, token })
+          }
+        >
+          <Text className="text-base">Change Password</Text>
+          <Text className="text-gray-400">›</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
